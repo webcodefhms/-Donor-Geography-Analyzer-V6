@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Donor Geography Analyzer V6</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<style>
+:root{
+  --nav:#062e5f;--nav2:#001f45;--blue:#1268f3;--bg:#f5f7fb;--card:#fff;
+  --ink:#10213f;--muted:#627087;--line:#dfe5ef;--warning:#fff7e8;--good:#eaf8ee;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--bg);color:var(--ink)}
+.app{display:grid;grid-template-columns:275px 1fr;min-height:100vh}
+aside{background:linear-gradient(180deg,var(--nav),var(--nav2));color:white;padding:22px 18px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:12px;align-items:center;font-size:18px;font-weight:800;margin-bottom:26px}
+.logo{width:34px;height:34px;border-radius:10px;background:white;color:var(--nav);display:flex;align-items:center;justify-content:center;font-weight:900}
+.nav a{display:flex;align-items:center;gap:10px;color:white;text-decoration:none;padding:10px 13px;border-radius:8px;margin-bottom:5px;font-size:14px}
+.nav a.active,.nav a:hover{background:var(--blue)}
+.source{position:absolute;bottom:24px;left:18px;right:18px;border-top:1px solid rgba(255,255,255,.25);padding-top:18px;font-size:12px;line-height:1.75}
+.source .ok{color:#68e391;font-weight:bold}
+main{padding:26px;max-width:1760px}
+h1{font-size:30px;margin:0 0 22px}
+h2{font-size:20px;margin:0 0 14px;color:#0a3671}
+h3{font-size:16px;margin:16px 0 8px;color:#0a3671}
+.card{background:white;border:1px solid var(--line);border-radius:10px;padding:18px;box-shadow:0 2px 8px rgba(16,33,63,.07);margin-bottom:18px}
+.upload-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+label{font-weight:700;font-size:13px;margin-bottom:6px;display:block}
+input,select,button{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:8px;font-size:14px;background:white}
+button{border:0;background:var(--blue);color:white;font-weight:800;cursor:pointer}
+button.secondary{background:#44546a}
+button.light{background:#eef5ff;color:#0a3671;border:1px solid #bdd4ff}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.actions button{width:auto}
+.kpis{display:grid;grid-template-columns:repeat(7,1fr);gap:14px;margin-bottom:18px}
+.kpi{background:white;border:1px solid var(--line);border-radius:10px;padding:16px 10px;text-align:center;box-shadow:0 2px 8px rgba(16,33,63,.08)}
+.kpi .icon{font-size:23px;margin-bottom:7px}.kpi .value{font-size:22px;font-weight:900}.kpi .label{font-size:12px;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1.25fr .9fr;gap:18px}.grid2equal{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+canvas{width:100%!important;height:350px!important}#scatter{height:430px!important}
+table{width:100%;border-collapse:collapse;font-size:12px;background:white}
+th,td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+th{background:#f2f5fa;font-weight:800}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.total td{font-weight:900;background:#fafafa}
+.table-wrap{
+  max-height:70vh;
+  overflow:auto;
+  border:1px solid var(--line);
+  border-radius:8px;
+  position:relative;
+}
+.table-wrap thead th{
+  position:sticky;
+  top:0;
+  z-index:20;
+  background:#f2f5fa;
+  box-shadow:0 1px 0 var(--line);
+}
+.table-wrap th:first-child,
+.table-wrap td:first-child{
+  position:sticky;
+  left:0;
+  z-index:10;
+  background:white;
+  box-shadow:1px 0 0 var(--line);
+}
+.table-wrap thead th:first-child{
+  z-index:30;
+  background:#f2f5fa;
+}
+.table-wrap tr.total td{
+  position:sticky;
+  bottom:0;
+  z-index:15;
+  background:#fafafa;
+  box-shadow:0 -1px 0 var(--line);
+}
+.table-wrap tr.total td:first-child{
+  z-index:25;
+  background:#fafafa;
+}
+.note{border:1px solid #bcd5ff;background:#eef5ff;color:#103b73;padding:11px;border-radius:7px;font-size:13px;margin-top:12px}
+.warn{border:1px solid #f0d7aa;background:var(--warning);color:#8a5200;padding:11px;border-radius:7px;font-size:13px;margin-top:12px}
+.success{background:var(--good);border:1px solid #b8e2c3;color:#147236;padding:14px;border-radius:8px;font-weight:700;margin-top:18px}
+.report{font-size:14px;line-height:1.55}.report li{margin-bottom:7px}
+.hidden{display:none!important}.small{font-size:12px;color:var(--muted)}
+.badge{display:inline-block;border-radius:999px;padding:3px 8px;font-size:11px;font-weight:800}
+.b-high{background:#fee2e2;color:#991b1b}.b-above{background:#fef3c7;color:#92400e}.b-expected{background:#dcfce7;color:#166534}.b-under{background:#e5e7eb;color:#374151}
+.report-page{background:white;border:1px solid var(--line);border-radius:8px;padding:26px;box-shadow:0 2px 8px rgba(16,33,63,.07);margin-bottom:18px;page-break-inside:avoid}
+.report-page h2{text-align:center}
+@media(max-width:1300px){
+ .app{grid-template-columns:1fr}aside{position:relative;height:auto}.source{position:relative;left:0;right:0;bottom:auto;margin-top:20px}
+ .kpis{grid-template-columns:repeat(2,1fr)}.grid2,.grid2equal,.upload-grid{grid-template-columns:1fr}
+}
+@media print{
+ body{background:white}.app{display:block}aside,#uploadCard,.actions{display:none!important}
+ main{padding:0;max-width:none}.card{box-shadow:none;border:0;page-break-inside:avoid}
+ .grid2,.grid2equal{grid-template-columns:1fr}.table-wrap{max-height:none;overflow:visible;border:0}
+ canvas{height:300px!important}#scatter{height:360px!important}
+ thead{display:table-header-group}
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><div class="logo">✣</div><div>Donor Geography<br>Analyzer V6</div></div>
+  <nav class="nav">
+    <a class="active" href="#dashboard">⌂ Dashboard</a>
+    <a href="#uploadCard">⇧ Upload Data</a>
+    <a href="#opportunity">★ Opportunity Score</a>
+    <a href="#outliers">◇ Outlier Analysis</a>
+    <a href="#pockets">◆ High-Value Pockets</a>
+    <a href="#charts">▥ Charts</a>
+    <a href="#regions">▤ Region Summary</a>
+    <a href="#fsa">▦ Postal Rankings</a>
+    <a href="#other">◎ Other Quebec</a>
+    <a href="#canada">◆ Rest of Canada</a>
+    <a href="#usint">◉ U.S. / International</a>
+    <a href="#report">▧ Report Preview</a>
+  </nav>
+  <div class="source">
+    <strong>Data Source</strong> <span class="ok">●</span><br>
+    <span id="sourceFile">No file loaded</span><br>
+    Records: <span id="sourceRecords">—</span><br>
+    Updated: <span id="sourceDate">—</span>
+  </div>
+</aside>
+
+<main id="dashboard">
+  <h1>Analysis Summary</h1>
+
+  <div class="card" id="uploadCard">
+    <h2>Upload Data</h2>
+    <div class="upload-grid">
+      <div><label>Excel or CSV file</label><input id="fileInput" type="file" accept=".xlsx,.xls,.csv"></div>
+      <div><label>Sheet</label><select id="sheetSelect"></select></div>
+      <div><label>Postal / ZIP column</label><select id="postalSelect"></select></div>
+      <div><label>Gift amount column</label><select id="giftSelect"></select></div>
+      <div><label>Country column optional</label><select id="countrySelect"><option value="">None</option></select></div>
+    </div>
+    <div class="upload-grid" style="margin-top:14px;grid-template-columns:repeat(4,1fr)">
+      <div><label>Province / State column optional</label><select id="stateSelect"><option value="">None</option></select></div>
+      <div><label>City column optional</label><select id="citySelect"><option value="">None</option></select></div>
+      <div><label>Constituent ID column optional</label><select id="idSelect"><option value="">None</option></select></div>
+      <div><label>High-value pocket minimum records</label><input id="minPocketRecords" type="number" min="1" value="10"></div>
+    </div>
+    <div class="actions">
+      <button id="analyzeBtn">Analyze</button>
+      <button class="secondary" onclick="window.print()">Print / Save as PDF</button>
+      <button class="light" id="downloadAreaCsv">Download Area CSV</button>
+      <button class="light" id="downloadFsaCsv">Download Postal Area CSV</button>
+      <button class="light" id="downloadOppCsv">Download Opportunity CSV</button>
+      <button class="light" id="downloadPocketCsv">Download Pocket CSV</button>
+      <button class="light" id="downloadOutlierCsv">Download Outlier CSV</button>
+    </div>
+    <div id="warnings" class="warn hidden"></div>
+    <p class="small">V6 splits Central / North-Central Montreal into Downtown, Outremont, Plateau, Verdun, Ahuntsic, Villeray and Petite-Patrie segments.</p>
+  </div>
+
+  <section id="results" class="hidden">
+    <div class="kpis">
+      <div class="kpi"><div class="icon">👥</div><div class="value" id="kpiDonors">—</div><div class="label">Total Records</div></div>
+      <div class="kpi"><div class="icon">💲</div><div class="value" id="kpiRevenue">—</div><div class="label">Total Revenue</div></div>
+      <div class="kpi"><div class="icon">↗</div><div class="value" id="kpiAvg">—</div><div class="label">Average Gift</div></div>
+      <div class="kpi"><div class="icon">▣</div><div class="value" id="kpiMedian">—</div><div class="label">Median Gift</div></div>
+      <div class="kpi"><div class="icon">⬆</div><div class="value" id="kpiLargest">—</div><div class="label">Largest Gift</div></div>
+      <div class="kpi"><div class="icon">📍</div><div class="value" id="kpiFsa">—</div><div class="label">Postal Areas</div></div>
+      <div class="kpi"><div class="icon">★</div><div class="value" id="kpiPockets">—</div><div class="label">High-Value Pockets</div></div>
+    </div>
+
+    <div class="grid2equal" id="opportunity">
+      <div class="card">
+        <h2>Opportunity Score Ranking</h2>
+        <canvas id="opportunityChart"></canvas>
+        <div class="note">Opportunity Score = region share of revenue ÷ region share of records. Above 1.0 means the area contributes more revenue than expected from volume alone.</div>
+      </div>
+      <div class="card">
+        <h2>Opportunity Score Table</h2>
+        <div class="table-wrap"><table id="opportunityTable"></table></div>
+      </div>
+    </div>
+
+    <div class="card report">
+      <h2>Opportunity Score Narrative</h2>
+      <div id="opportunityNarrative"></div>
+    </div>
+
+    <div class="grid2equal" id="outliers">
+      <div class="card">
+        <h2>Outlier & Concentration Analysis</h2>
+        <div class="table-wrap"><table id="outlierTable"></table></div>
+        <div class="note">Top 5 % shows how much of a region’s revenue comes from its five largest gifts. Higher values indicate greater reliance on a few gifts.</div>
+      </div>
+      <div class="card">
+        <h2>Average vs. Median Gift</h2>
+        <canvas id="medianChart"></canvas>
+      </div>
+    </div>
+
+    <div class="card report">
+      <h2>Outlier Narrative</h2>
+      <div id="outlierNarrative"></div>
+    </div>
+
+    <div class="card" id="pockets">
+      <h2>High-Value Pocket Drilldowns</h2>
+      <div class="note">Automatically expands outside-Montreal regions with Opportunity Score above 1.25 and the selected minimum record threshold.</div>
+      <div class="table-wrap" style="margin-top:14px"><table id="pocketTable"></table></div>
+    </div>
+
+    <div class="grid2" id="charts">
+      <div class="card">
+        <h2>Volume vs. Average Gift by Area</h2>
+        <canvas id="scatter"></canvas>
+      </div>
+      <div class="card">
+        <h2>Region Legend</h2>
+        <div class="table-wrap"><table id="legendTable"></table></div>
+      </div>
+    </div>
+
+    <div class="grid2equal">
+      <div class="card"><h2>Gift Records by Area</h2><canvas id="recordsChart"></canvas></div>
+      <div class="card"><h2>Gift Revenue by Area</h2><canvas id="revenueChart"></canvas></div>
+    </div>
+
+    <div class="grid2equal" id="regions">
+      <div class="card"><h2>Regional Summary</h2><div class="table-wrap"><table id="areaTable"></table></div></div>
+      <div class="card" id="fsa"><h2>Postal / FSA Hotspots</h2><div class="table-wrap"><table id="fsaTable"></table></div></div>
+    </div>
+
+    <div class="card" id="other">
+      <h2>Other Quebec Breakdown</h2>
+      <div class="grid2equal">
+        <div><canvas id="otherRecordsChart"></canvas></div>
+        <div><canvas id="otherRevenueChart"></canvas></div>
+      </div>
+      <div class="table-wrap" style="margin-top:14px"><table id="otherTable"></table></div>
+    </div>
+
+    <div class="grid2equal">
+      <div class="card" id="canada">
+        <h2>Rest of Canada Breakdown</h2>
+        <div class="table-wrap"><table id="canadaTable"></table></div>
+      </div>
+      <div class="card" id="usint">
+        <h2>U.S. / International Breakdown</h2>
+        <div class="table-wrap"><table id="intlTable"></table></div>
+      </div>
+    </div>
+
+    <div class="card report">
+      <h2>Narrative Report and Highlights</h2>
+      <div id="narrative"></div>
+    </div>
+
+    <div class="card" id="report">
+      <h2>PDF Report Preview — One-Column Layout</h2>
+      <div class="report-page"><h2>Donor Geography Report</h2><p class="small" style="text-align:center">Generated from uploaded file. Use browser Print / Save as PDF for export.</p><div id="reportNarrative"></div></div>
+      <div class="report-page"><h2>Opportunity Score Analysis</h2><div id="reportOpportunity"></div></div>
+      <div class="report-page"><h2>Outlier & Concentration Analysis</h2><div id="reportOutliers"></div></div>
+      <div class="report-page"><h2>High-Value Pockets</h2><div id="reportPockets"></div></div>
+      <div class="report-page"><h2>Regional Summary</h2><div id="reportAreaTable"></div></div>
+      <div class="report-page"><h2>Other Quebec Summary</h2><div id="reportOtherTable"></div></div>
+      <div class="report-page"><h2>Rest of Canada / U.S. / International Summary</h2><div id="reportExtendedTable"></div></div>
+      <div class="success">✓ Tables include summary totals at the bottom to reconcile to the analyzed dataset.</div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+let workbook=null,currentRows=[],charts=[],latestArea=[],latestFsa=[],latestOpp=[],latestPockets=[],latestOutliers=[];
+let sourceName="";
+
+const knownMontrealMap={
+"H4V":"Côte-Saint-Luc","H4W":"Côte-Saint-Luc",
+"H3X":"Hampstead / Snowdon",
+"H3S":"Côte-des-Neiges","H3T":"Côte-des-Neiges","H3V":"Côte-des-Neiges","H3W":"Côte-des-Neiges",
+"H4A":"NDG / Montreal West","H4B":"NDG / Montreal West","H4X":"NDG / Montreal West",
+"H3Y":"Westmount","H3Z":"Westmount",
+"H3P":"Saint-Laurent / TMR","H3R":"Saint-Laurent / TMR","H4K":"Saint-Laurent / TMR","H4L":"Saint-Laurent / TMR","H4M":"Saint-Laurent / TMR","H4N":"Saint-Laurent / TMR","H4P":"Saint-Laurent / TMR","H4R":"Saint-Laurent / TMR","H4S":"Saint-Laurent / TMR",
+"H8N":"LaSalle / Lachine / Dorval","H8P":"LaSalle / Lachine / Dorval","H8R":"LaSalle / Lachine / Dorval","H8S":"LaSalle / Lachine / Dorval","H8T":"LaSalle / Lachine / Dorval",
+"J0N":"Other Quebec - Laurentides","J0R":"Other Quebec - Laurentides","J0T":"Other Quebec - Laurentides","J8E":"Other Quebec - Laurentides","J8G":"Other Quebec - Laurentides","J8H":"Other Quebec - Laurentides",
+"J0K":"Other Quebec - Lanaudière",
+"J0L":"Other Quebec - Montérégie","J0P":"Other Quebec - Montérégie","J0S":"Other Quebec - Montérégie","J2G":"Other Quebec - Montérégie","J3G":"Other Quebec - Montérégie","J3P":"Other Quebec - Montérégie",
+"J0B":"Other Quebec - Estrie","J0J":"Other Quebec - Estrie","J1N":"Other Quebec - Estrie",
+"J8P":"Other Quebec - Outaouais","J8V":"Other Quebec - Outaouais","J9H":"Other Quebec - Outaouais"
+};
+
+const postalAreaNames={
+"J0P":"Vaudreuil-Soulanges","J0S":"Haut-Saint-Laurent / Beauharnois-Salaberry","J0L":"Rural / South Montérégie","J3G":"Beloeil / Mont-Saint-Hilaire","J2G":"Granby","J3P":"Sorel-Tracy",
+"J0N":"Mirabel / Lower Laurentides","J0R":"Laurentides","J0T":"Laurentides / Mont-Tremblant area","J8E":"Mont-Tremblant","J8G":"Laurentides","J8H":"Lachute / Argenteuil",
+"J0K":"Lanaudière","J0B":"Estrie / Eastern Townships","J0J":"Estrie / Eastern Townships","J1N":"Sherbrooke area",
+"J8P":"Gatineau / Outaouais","J8V":"Gatineau / Outaouais","J9H":"Gatineau / Aylmer",
+"K1A":"Ottawa","K1B":"Ottawa","K1C":"Ottawa","K1G":"Ottawa","K1H":"Ottawa","K1K":"Ottawa","K1L":"Ottawa","K1M":"Ottawa","K1N":"Ottawa","K1P":"Ottawa","K1R":"Ottawa","K1S":"Ottawa","K1T":"Ottawa","K1V":"Ottawa","K1W":"Ottawa","K1X":"Ottawa","K1Y":"Ottawa","K1Z":"Ottawa",
+"M4C":"Toronto","M4W":"Toronto","M5V":"Toronto","M5G":"Toronto","M6G":"Toronto"
+};
+
+const countryAliases={"US":"United States","USA":"United States","U.S.":"United States","U.S.A.":"United States","UNITED STATES OF AMERICA":"United States","UNITED STATES":"United States","AMERICA":"United States","CAN":"Canada","CA":"Canada","CANADA":"Canada","FR":"France","FRA":"France","FRANCE":"France","UK":"United Kingdom","GB":"United Kingdom","GBR":"United Kingdom","UNITED KINGDOM":"United Kingdom","ENGLAND":"United Kingdom","ITALY":"Italy","ITALIA":"Italy","DE":"Germany","GERMANY":"Germany","ESPANA":"Spain","ESPAÑA":"Spain","SPAIN":"Spain"};
+
+function titleCase(s){return s.replace(/\b\w/g,m=>m.toUpperCase())}
+function normalizeCountry(v){let s=String(v??"").trim().toUpperCase();return countryAliases[s] || (s ? titleCase(s.toLowerCase()) : "")}
+function cleanPostal(v){let s=String(v??"").trim().toUpperCase().replace(/\s+/g,"");if(s.startsWith("JO"))s="J0"+s.slice(2);if(/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(s))return s.slice(0,3)+" "+s.slice(3,6);return s}
+function postalKey(v){const s=cleanPostal(v).replace(/\s+/g,"");if(/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(s))return s.slice(0,3);if(/^\d{5}(-\d{4})?$/.test(s))return s.slice(0,5);if(s.length>=3)return s.slice(0,3);return ""}
+function looksCanadianFsa(k){return /^[A-Z]\d[A-Z]$/.test(k)}
+function looksUsZip(k){return /^\d{5}$/.test(k)}
+function money(n){return "$"+Number(n||0).toLocaleString(undefined,{maximumFractionDigits:0})}
+function num(n){return Number(n||0).toLocaleString()}
+function pct(n){return Number(n||0).toFixed(1)+"%"}
+function median(vals){const a=vals.filter(v=>Number.isFinite(v)).sort((x,y)=>x-y);if(!a.length)return 0;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
+function sumTop(vals,n){return vals.filter(v=>Number.isFinite(v)).sort((a,b)=>b-a).slice(0,n).reduce((s,v)=>s+v,0)}
+function scoreLabel(score){if(score>2)return '<span class="badge b-high">High-value pocket</span>';if(score>=1.25)return '<span class="badge b-above">Above average</span>';if(score>=0.75)return '<span class="badge b-expected">Expected</span>';return '<span class="badge b-under">Underperforming</span>'}
+
+function classifyUsZip(zip,stateValue){
+ const state=String(stateValue??"").trim(), z=parseInt(zip.slice(0,5),10);
+ if(state){const s=state.toUpperCase();if(["FL","FLORIDA"].includes(s))return"United States - Florida";if(["NY","NEW YORK"].includes(s))return"United States - New York";if(["CA","CALIFORNIA"].includes(s))return"United States - California";if(["MA","MASSACHUSETTS"].includes(s))return"United States - Massachusetts";if(["TX","TEXAS"].includes(s))return"United States - Texas";return"United States - "+titleCase(state.toLowerCase())}
+ if(z>=32000&&z<=34999)return"United States - Florida";
+ if(z>=10000&&z<=14999)return"United States - New York";
+ if(z>=90000&&z<=96199)return"United States - California";
+ if((z>=1000&&z<=2799)||(z>=5500&&z<=5599))return"United States - Massachusetts";
+ if((z>=75000&&z<=79999)||(z>=88500&&z<=88599))return"United States - Texas";
+ if(z>=20000&&z<=20599)return"United States - Washington DC";
+ return"United States - Other";
+}
+function classifyCanadianFsa(f){
+ if(knownMontrealMap[f])return knownMontrealMap[f];
+ if(f.startsWith("H7"))return"Laval";
+ if(f.startsWith("H1"))return"East Montreal / Saint-Léonard / Anjou";
+ if(["H8Y","H8Z","H9A","H9B","H9C","H9G","H9H","H9J","H9K","H9P","H9R","H9S","H9W","H9X"].includes(f))return"West Island";
+ if(["H2Y","H2Z","H3C","H3E","H3G","H3H"].includes(f))return"Downtown / Ville-Marie";
+ if(["H2H","H2J","H2T"].includes(f))return"Plateau / Mile-End";
+ if(["H2V"].includes(f))return"Outremont";
+ if(["H2N","H2P","H2R","H3N"].includes(f))return"Villeray / Parc-Extension";
+ if(["H2B","H2C","H2M","H3L","H3M","H4J"].includes(f))return"Ahuntsic / Cartierville";
+ if(["H3J","H3K","H4C","H4E","H4G","H4H"].includes(f))return"Verdun / South-West";
+ if(["H2G","H2S"].includes(f))return"Petite-Patrie";
+ if(["J3H","J3V","J3Y","J4H","J4K","J4M","J4N","J4P","J4S","J4T","J4V","J4W","J4X","J4Y","J4Z","J5R","J5Z","J6J","J6K","J6S","J6T","J6V","J6W","J6X"].includes(f))return"South Shore / Montérégie GMA";
+ if(["J5C","J5K","J5Y","J6A","J6E","J7A","J7C","J7K","J7P","J7R","J7T","J7V","J7W","J7X","J7Z"].includes(f))return"North Shore / Laurentides-Lanaudière GMA";
+ if(f.startsWith("K1")||f.startsWith("K2"))return"Ontario - Ottawa / Eastern Ontario";
+ if(f.startsWith("M"))return"Ontario - Greater Toronto Area";
+ if(f.startsWith("L"))return"Ontario - Southern Ontario / GTA";
+ if(f.startsWith("N"))return"Ontario - Southwestern Ontario";
+ if(f.startsWith("P"))return"Ontario - Northern Ontario";
+ if(f.startsWith("K"))return"Ontario - Eastern Ontario";
+ if(f.startsWith("G"))return"Other Quebec - Québec / Chaudière-Appalaches";
+ if(f.startsWith("J"))return"Other Quebec - Other";
+ const first=f.charAt(0), map={"A":"Atlantic Canada - Newfoundland and Labrador","B":"Atlantic Canada - Nova Scotia","C":"Atlantic Canada - Prince Edward Island","E":"Atlantic Canada - New Brunswick","R":"Manitoba","S":"Saskatchewan","T":"Alberta","V":"British Columbia","X":"Northern Canada","Y":"Northern Canada"};
+ return map[first] || "Canada - Other / Unclassified";
+}
+function classifyRow(row,postalCol,countryCol,stateCol,cityCol){
+ const rawPostal=row[postalCol], key=postalKey(rawPostal), country=normalizeCountry(countryCol?row[countryCol]:""), state=stateCol?row[stateCol]:"", city=String(cityCol?row[cityCol]:"").trim();
+ if(looksCanadianFsa(key))return classifyCanadianFsa(key);
+ if(looksUsZip(key))return classifyUsZip(key,state);
+ if(country){if(country==="Canada")return"Canada - Other / Missing Postal Area";if(country==="United States")return state?classifyUsZip("00000",state):"United States - Other";if(city&&city.toUpperCase().includes("PARIS"))return"International - France";return"International - "+country}
+ const raw=String(rawPostal??"").trim();if(/PARIS|FRANCE/i.test(raw)||/PARIS|FRANCE/i.test(city))return"International - France";
+ return"Missing / Invalid Postal Code";
+}
+function drilldownAreaName(key,city){if(city)return city;if(postalAreaNames[key])return postalAreaNames[key];if(looksUsZip(key))return"ZIP "+key;if(looksCanadianFsa(key))return key;return"Country / Missing Postal Area"}
+function isOutsideMontreal(area){return !["Côte-Saint-Luc","Hampstead / Snowdon","Côte-des-Neiges","NDG / Montreal West","Westmount","Saint-Laurent / TMR","LaSalle / Lachine / Dorval","Laval","East Montreal / Saint-Léonard / Anjou","West Island","Central / North-Central Montreal"].includes(area)}
+function destroyCharts(){charts.forEach(c=>c.destroy());charts=[]}
+
+function aggregate(rows,postalCol,giftCol,countryCol,stateCol,cityCol,idCol){
+ const area=new Map(), keys=new Map(), drill=new Map(), invalid=[], allGifts=[];
+ rows.forEach((row,i)=>{
+   const key=postalKey(row[postalCol]), areaName=classifyRow(row,postalCol,countryCol,stateCol,cityCol);
+   const gift=Number(String(row[giftCol]??0).replace(/[$,\s]/g,""))||0;
+   const id=idCol?String(row[idCol]??"").trim():"";
+   const city=String(cityCol?row[cityCol]:"").trim();
+   allGifts.push(gift);
+   if(!key&&!normalizeCountry(countryCol?row[countryCol]:""))invalid.push(i+2);
+   if(!area.has(areaName))area.set(areaName,{area:areaName,records:0,revenue:0,postalAreas:new Set(),ids:new Set(),gifts:[]});
+   const ar=area.get(areaName);ar.records++;ar.revenue+=gift;ar.gifts.push(gift);if(key)ar.postalAreas.add(key);if(id)ar.ids.add(id);
+   const displayKey=key||"Invalid / Country only";
+   if(!keys.has(displayKey))keys.set(displayKey,{postalArea:displayKey,area:areaName,records:0,revenue:0,gifts:[]});
+   const kr=keys.get(displayKey);kr.records++;kr.revenue+=gift;kr.gifts.push(gift);
+   const drillKey=areaName+"||"+displayKey+"||"+drilldownAreaName(displayKey,city);
+   if(!drill.has(drillKey))drill.set(drillKey,{area:areaName,postalArea:displayKey,localArea:drilldownAreaName(displayKey,city),records:0,revenue:0,gifts:[]});
+   const dr=drill.get(drillKey);dr.records++;dr.revenue+=gift;dr.gifts.push(gift);
+ });
+ const totalRecords=rows.length,totalRevenue=[...area.values()].reduce((s,r)=>s+r.revenue,0);
+ const globalMedian=median(allGifts), globalLargest=Math.max(...allGifts);
+ const areaRows=[...area.values()].map(r=>{
+   const recordShare=r.records/totalRecords*100, revenueShare=totalRevenue? r.revenue/totalRevenue*100:0;
+   const opportunityScore=recordShare?revenueShare/recordShare:0;
+   const med=median(r.gifts), largest=Math.max(...r.gifts), top5=sumTop(r.gifts,5), top5Pct=r.revenue?top5/r.revenue*100:0;
+   const revenueWithoutLargest=r.revenue-largest, avgWithoutLargest=r.records>1?revenueWithoutLargest/(r.records-1):0;
+   const adjustedRevenueShare=totalRevenue-globalLargest ? revenueWithoutLargest/(totalRevenue-globalLargest)*100 : 0;
+   const adjustedOpportunityScore=recordShare?adjustedRevenueShare/recordShare:0;
+   return {area:r.area,records:r.records,pct:recordShare,revenue:r.revenue,revenuePct:revenueShare,avg:r.revenue/r.records,median:med,largestGift:largest,top5Revenue:top5,top5Pct,revenueWithoutLargest,avgWithoutLargest,adjustedOpportunityScore,opportunityScore,postalAreaCount:r.postalAreas.size,uniqueConstituents:r.ids.size||""}
+ }).sort((a,b)=>b.records-a.records||b.revenue-a.revenue);
+ areaRows.forEach((r,i)=>r.code=i+1);
+ const keyRows=[...keys.values()].map(r=>({postalArea:r.postalArea,area:r.area,records:r.records,pct:r.records/totalRecords*100,revenue:r.revenue,avg:r.revenue/r.records,median:median(r.gifts),largestGift:Math.max(...r.gifts)})).sort((a,b)=>b.records-a.records||b.revenue-a.revenue);
+ const drillRows=[...drill.values()].map(r=>({area:r.area,postalArea:r.postalArea,localArea:r.localArea,records:r.records,pct:r.records/totalRecords*100,revenue:r.revenue,avg:r.revenue/r.records,median:median(r.gifts),largestGift:Math.max(...r.gifts)})).sort((a,b)=>a.area.localeCompare(b.area)||b.revenue-a.revenue);
+ return {areaRows,keyRows,drillRows,totalRecords,totalRevenue,globalMedian,globalLargest,invalid,otherQc:areaRows.filter(r=>r.area.startsWith("Other Quebec")),restCanada:areaRows.filter(r=>/Ontario|Atlantic Canada|Manitoba|Saskatchewan|Alberta|British Columbia|Northern Canada|Canada -/.test(r.area)),intl:areaRows.filter(r=>r.area.startsWith("United States")||r.area.startsWith("International"))};
+}
+function highValuePockets(res,minRecords){
+ const flagged=res.areaRows.filter(r=>r.opportunityScore>=1.25&&r.records>=minRecords&&isOutsideMontreal(r.area));
+ const flaggedAreas=new Set(flagged.map(r=>r.area));
+ return res.drillRows.filter(r=>flaggedAreas.has(r.area)).map(r=>{const parent=flagged.find(p=>p.area===r.area);return {...r,opportunityScore:parent.opportunityScore,parentRecords:parent.records,parentRevenue:parent.revenue}}).sort((a,b)=>a.area.localeCompare(b.area)||b.revenue-a.revenue);
+}
+function renderTable(id,rows,cols,totalRow=true){
+ let html="<thead><tr>"+cols.map(c=>`<th class="${c.num?'num':''}">${c.label}</th>`).join("")+"</tr></thead><tbody>";
+ rows.forEach(r=>html+="<tr>"+cols.map(c=>`<td class="${c.num?'num':''}">${c.f?c.f(r[c.k],r):r[c.k]}</td>`).join("")+"</tr>");
+ if(totalRow&&rows.length){const records=rows.reduce((s,r)=>s+(r.records||0),0),revenue=rows.reduce((s,r)=>s+(r.revenue||0),0);html+=`<tr class="total"><td>TOTAL</td><td class="num">${num(records)}</td><td class="num">100.0%</td><td class="num">${money(revenue)}</td><td class="num">${money(revenue/records)}</td><td></td></tr>`}
+ html+="</tbody>";document.getElementById(id).innerHTML=html;
+}
+function tableHtml(rows,cols,totalRow=true){
+ let html="<table><thead><tr>"+cols.map(c=>`<th class="${c.num?'num':''}">${c.label}</th>`).join("")+"</tr></thead><tbody>";
+ rows.forEach(r=>html+="<tr>"+cols.map(c=>`<td class="${c.num?'num':''}">${c.f?c.f(r[c.k],r):r[c.k]}</td>`).join("")+"</tr>");
+ if(totalRow&&rows.length){const records=rows.reduce((s,r)=>s+(r.records||0),0),revenue=rows.reduce((s,r)=>s+(r.revenue||0),0);html+=`<tr class="total"><td>TOTAL</td><td class="num">${num(records)}</td><td class="num">100.0%</td><td class="num">${money(revenue)}</td><td class="num">${money(revenue/records)}</td><td></td></tr>`}
+ html+="</tbody></table>";return html;
+}
+function bar(id,rows,valueKey,prefix=""){const c=new Chart(document.getElementById(id),{type:"bar",data:{labels:rows.map(r=>r.area.replace("Other Quebec - ","")),datasets:[{data:rows.map(r=>Math.round(r[valueKey]))}]},options:{indexAxis:"y",plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,ticks:{callback:v=>prefix+Number(v).toLocaleString()}}}}});charts.push(c)}
+function scatter(rows){const maxRev=Math.max(...rows.map(r=>r.revenue));const c=new Chart(document.getElementById("scatter"),{type:"bubble",data:{datasets:[{data:rows.map(r=>({x:r.records,y:r.avg,r:7+(r.revenue/maxRev)*18,code:r.code,area:r.area,revenue:r.revenue}))}]},plugins:[{id:"labels",afterDatasetsDraw(ch){const ctx=ch.ctx;ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";ctx.font="bold 11px Arial";ch.getDatasetMeta(0).data.forEach((p,i)=>ctx.fillText(ch.data.datasets[0].data[i].code,p.x,p.y));ctx.restore()}}],options:{plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`#${c.raw.code} ${c.raw.area}: ${c.raw.x} records, ${money(c.raw.y)} avg, ${money(c.raw.revenue)} revenue`}}},scales:{x:{title:{display:true,text:"Gift records"},beginAtZero:true},y:{title:{display:true,text:"Average gift amount"},beginAtZero:true,ticks:{callback:v=>"$"+v}}}}});charts.push(c)}
+function opportunityChart(rows){const data=[...rows].sort((a,b)=>b.opportunityScore-a.opportunityScore).slice(0,16);const c=new Chart(document.getElementById("opportunityChart"),{type:"bar",data:{labels:data.map(r=>r.area),datasets:[{data:data.map(r=>Number(r.opportunityScore.toFixed(2)))}]},options:{indexAxis:"y",plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,title:{display:true,text:"Opportunity Score"}}}}});charts.push(c)}
+function medianChart(rows){const data=[...rows].sort((a,b)=>b.avg-a.avg).slice(0,14);const c=new Chart(document.getElementById("medianChart"),{type:"bar",data:{labels:data.map(r=>r.area),datasets:[{label:"Average",data:data.map(r=>Math.round(r.avg))},{label:"Median",data:data.map(r=>Math.round(r.median))}]},options:{indexAxis:"y",scales:{x:{beginAtZero:true,ticks:{callback:v=>"$"+v}}}}});charts.push(c)}
+function narrative(res,pockets){
+ const topAreas=res.areaRows.slice(0,5).map(r=>r.area).join(", ");
+ const topByRevenue=[...res.areaRows].sort((a,b)=>b.revenue-a.revenue)[0];
+ const highAvg=[...res.areaRows].filter(r=>r.records>=2).sort((a,b)=>b.avg-a.avg).slice(0,2).map(r=>r.area).join(" and ");
+ return `<p>The donor geography is heavily concentrated in Montreal and its surrounding communities, but not evenly distributed across the region. The largest broad-area concentrations are in <strong>${topAreas}</strong>.</p>
+ <p>Gift value does not perfectly follow gift record volume. <strong>${highAvg||"some lower-volume areas"}</strong> show higher average gift sizes than several higher-volume areas. V5 now compares average and median gift to help separate broad donor strength from outlier-driven performance.</p>
+ <p>The strongest revenue-producing area is <strong>${topByRevenue.area}</strong>, generating <strong>${money(topByRevenue.revenue)}</strong>. Overall, the analyzed file includes <strong>${num(res.totalRecords)}</strong> records and <strong>${money(res.totalRevenue)}</strong> in gift revenue.</p>
+ <p>The Opportunity Score analysis identifies <strong>${num(new Set(pockets.map(p=>p.area)).size)}</strong> outside-Montreal high-value pocket(s) that merit additional review.</p>
+ <ul><li>Use the full regional table for board-level summaries because it reconciles to the full dataset.</li><li>Use median gift and top-5 concentration to test whether a region is broadly strong or outlier-driven.</li><li>Use the Opportunity Score table to identify areas producing more revenue than expected based on donor volume.</li><li>Use high-value pocket drilldowns to identify the specific cities or postal areas behind overperforming regions.</li></ul>`;
+}
+function opportunityNarrative(rows,pockets){
+ const top=[...rows].sort((a,b)=>b.opportunityScore-a.opportunityScore).slice(0,5);
+ const topText=top.map(r=>`${r.area} (${r.opportunityScore.toFixed(2)})`).join(", ");
+ const pocketAreas=[...new Set(pockets.map(p=>p.area))].join(", ") || "none identified using the current threshold";
+ return `<p><strong>Opportunity Score</strong> compares a region’s share of total fundraising revenue to its share of total gift records. A score above 1.0 indicates that a region contributes more revenue than expected based solely on volume.</p><p>The strongest Opportunity Score regions are: <strong>${topText}</strong>.</p><p>Outside-Montreal regions flagged for drilldown are: <strong>${pocketAreas}</strong>.</p>`;
+}
+function outlierNarrative(rows){
+ const mostConcentrated=[...rows].filter(r=>r.records>=5).sort((a,b)=>b.top5Pct-a.top5Pct)[0];
+ const biggestGap=[...rows].filter(r=>r.records>=5).sort((a,b)=>(b.avg-b.median)-(a.avg-a.median))[0];
+ return `<p><strong>Median gift</strong> is the middle gift after all gifts in a region are sorted from smallest to largest. It is less affected by unusually large gifts than average gift.</p>
+ <p>The region with the strongest top-five gift concentration is <strong>${mostConcentrated?mostConcentrated.area:"n/a"}</strong>, where the top five gifts represent <strong>${mostConcentrated?pct(mostConcentrated.top5Pct):"0.0%"}</strong> of regional revenue.</p>
+ <p>The largest average-versus-median gap appears in <strong>${biggestGap?biggestGap.area:"n/a"}</strong>, suggesting that larger gifts are pulling the average upward. This does not necessarily mean the region is weak; it means the average should be interpreted with concentration context.</p>`;
+}
+function analyze(){
+ const postalCol=document.getElementById("postalSelect").value,giftCol=document.getElementById("giftSelect").value;
+ const countryCol=document.getElementById("countrySelect").value,stateCol=document.getElementById("stateSelect").value,cityCol=document.getElementById("citySelect").value,idCol=document.getElementById("idSelect").value;
+ const minRecords=Number(document.getElementById("minPocketRecords").value)||10;
+ if(!currentRows.length||!postalCol||!giftCol){alert("Upload a file and select columns first.");return}
+ destroyCharts();
+ const res=aggregate(currentRows,postalCol,giftCol,countryCol,stateCol,cityCol,idCol);
+ const pockets=highValuePockets(res,minRecords);
+ latestArea=res.areaRows;latestFsa=res.keyRows;latestOpp=[...res.areaRows].sort((a,b)=>b.opportunityScore-a.opportunityScore);latestPockets=pockets;latestOutliers=[...res.areaRows].sort((a,b)=>b.top5Pct-a.top5Pct);
+ document.getElementById("results").classList.remove("hidden");
+ document.getElementById("kpiDonors").textContent=num(res.totalRecords);
+ document.getElementById("kpiRevenue").textContent=money(res.totalRevenue);
+ document.getElementById("kpiAvg").textContent=money(res.totalRevenue/res.totalRecords);
+ document.getElementById("kpiMedian").textContent=money(res.globalMedian);
+ document.getElementById("kpiLargest").textContent=money(res.globalLargest);
+ document.getElementById("kpiFsa").textContent=num(new Set(res.keyRows.map(r=>r.postalArea)).size);
+ document.getElementById("kpiPockets").textContent=num(new Set(pockets.map(p=>p.area)).size);
+ document.getElementById("sourceFile").textContent=sourceName||"Uploaded file";
+ document.getElementById("sourceRecords").textContent=num(res.totalRecords);
+ document.getElementById("sourceDate").textContent=new Date().toLocaleDateString();
+ const warn=document.getElementById("warnings");if(res.invalid.length){warn.classList.remove("hidden");warn.textContent=`Warning: ${res.invalid.length} rows had missing/invalid postal data and no country fallback.`}else warn.classList.add("hidden");
+
+ const cols=[{label:"Area",k:"area"},{label:"Records",k:"records",num:true,f:num},{label:"%",k:"pct",num:true,f:pct},{label:"Revenue",k:"revenue",num:true,f:money},{label:"Avg Gift",k:"avg",num:true,f:money},{label:"Median",k:"median",num:true,f:money}];
+ const oppCols=[{label:"Area",k:"area"},{label:"Records",k:"records",num:true,f:num},{label:"% Records",k:"pct",num:true,f:pct},{label:"% Revenue",k:"revenuePct",num:true,f:pct},{label:"Avg",k:"avg",num:true,f:money},{label:"Median",k:"median",num:true,f:money},{label:"Score",k:"opportunityScore",num:true,f:v=>Number(v).toFixed(2)},{label:"Adjusted Score",k:"adjustedOpportunityScore",num:true,f:v=>Number(v).toFixed(2)},{label:"Interpretation",k:"opportunityScore",f:v=>scoreLabel(v)}];
+ const outlierCols=[{label:"Area",k:"area"},{label:"Records",k:"records",num:true,f:num},{label:"Revenue",k:"revenue",num:true,f:money},{label:"Avg",k:"avg",num:true,f:money},{label:"Median",k:"median",num:true,f:money},{label:"Largest Gift",k:"largestGift",num:true,f:money},{label:"Top 5 %",k:"top5Pct",num:true,f:pct},{label:"Revenue Excl. Largest",k:"revenueWithoutLargest",num:true,f:money},{label:"Avg Excl. Largest",k:"avgWithoutLargest",num:true,f:money}];
+ const pocketCols=[{label:"Parent Region",k:"area"},{label:"Postal Area",k:"postalArea"},{label:"City / Area",k:"localArea"},{label:"Records",k:"records",num:true,f:num},{label:"Revenue",k:"revenue",num:true,f:money},{label:"Avg",k:"avg",num:true,f:money},{label:"Median",k:"median",num:true,f:money},{label:"Largest Gift",k:"largestGift",num:true,f:money},{label:"Parent Score",k:"opportunityScore",num:true,f:v=>Number(v).toFixed(2)}];
+
+ renderTable("areaTable",res.areaRows,cols,true);
+ renderTable("otherTable",res.otherQc,cols,true);
+ renderTable("canadaTable",res.restCanada,cols,true);
+ renderTable("intlTable",res.intl,cols,true);
+ renderTable("opportunityTable",latestOpp,oppCols,false);
+ renderTable("outlierTable",latestOutliers,outlierCols,false);
+ renderTable("pocketTable",pockets,pocketCols,false);
+ renderTable("fsaTable",res.keyRows.slice(0,100),[{label:"Postal Area",k:"postalArea"},{label:"Area",k:"area"},{label:"Records",k:"records",num:true,f:num},{label:"%",k:"pct",num:true,f:pct},{label:"Revenue",k:"revenue",num:true,f:money},{label:"Avg",k:"avg",num:true,f:money},{label:"Median",k:"median",num:true,f:money},{label:"Largest",k:"largestGift",num:true,f:money}],false);
+ renderTable("legendTable",res.areaRows,[{label:"#",k:"code",num:true},{label:"Area",k:"area"},{label:"Records",k:"records",num:true,f:num},{label:"Avg",k:"avg",num:true,f:money},{label:"Median",k:"median",num:true,f:money}],false);
+
+ const top=res.areaRows.slice(0,16),revTop=[...res.areaRows].sort((a,b)=>b.revenue-a.revenue).slice(0,16);
+ opportunityChart(latestOpp);medianChart(res.areaRows);bar("recordsChart",top,"records","");bar("revenueChart",revTop,"revenue","$");scatter(res.areaRows);bar("otherRecordsChart",res.otherQc,"records","");bar("otherRevenueChart",[...res.otherQc].sort((a,b)=>b.revenue-a.revenue),"revenue","$");
+
+ const nar=narrative(res,pockets), oppNar=opportunityNarrative(res.areaRows,pockets), outNar=outlierNarrative(res.areaRows);
+ document.getElementById("narrative").innerHTML=nar;
+ document.getElementById("opportunityNarrative").innerHTML=oppNar;
+ document.getElementById("outlierNarrative").innerHTML=outNar;
+ document.getElementById("reportNarrative").innerHTML=nar;
+ document.getElementById("reportOpportunity").innerHTML=oppNar+tableHtml(latestOpp.slice(0,20),oppCols,false);
+ document.getElementById("reportOutliers").innerHTML=outNar+tableHtml(latestOutliers.slice(0,20),outlierCols,false);
+ document.getElementById("reportPockets").innerHTML=pockets.length?tableHtml(pockets,pocketCols,false):"<p>No outside-Montreal high-value pockets met the current threshold.</p>";
+ document.getElementById("reportAreaTable").innerHTML=tableHtml(res.areaRows,cols,true);
+ document.getElementById("reportOtherTable").innerHTML=tableHtml(res.otherQc,cols,true);
+ document.getElementById("reportExtendedTable").innerHTML="<h3>Rest of Canada</h3>"+tableHtml(res.restCanada,cols,true)+"<h3>U.S. / International</h3>"+tableHtml(res.intl,cols,true);
+}
+function populateColumns(rows){
+ const cols=Object.keys(rows[0]||{}), optionList='<option value="">None</option>'+cols.map(c=>`<option value="${c}">${c}</option>`).join("");
+ ["countrySelect","stateSelect","citySelect","idSelect"].forEach(id=>document.getElementById(id).innerHTML=optionList);
+ ["postalSelect","giftSelect"].forEach(id=>document.getElementById(id).innerHTML=cols.map(c=>`<option value="${c}">${c}</option>`).join(""));
+ const pg=cols.find(c=>/postal|postcode|zip/i.test(c))||cols[0],gg=cols.find(c=>/gift|amount|revenue|total/i.test(c))||cols[1]||cols[0],cg=cols.find(c=>/^country$|country/i.test(c))||"",sg=cols.find(c=>/province|state|region/i.test(c))||"",city=cols.find(c=>/^city$|city/i.test(c))||"",id=cols.find(c=>/constituent.*id|record.*id|donor.*id|id/i.test(c))||"";
+ document.getElementById("postalSelect").value=pg;document.getElementById("giftSelect").value=gg;document.getElementById("countrySelect").value=cg;document.getElementById("stateSelect").value=sg;document.getElementById("citySelect").value=city;document.getElementById("idSelect").value=id;
+}
+function loadSheet(name){currentRows=XLSX.utils.sheet_to_json(workbook.Sheets[name],{defval:""});populateColumns(currentRows)}
+document.getElementById("fileInput").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;sourceName=file.name;const data=await file.arrayBuffer();workbook=XLSX.read(data,{type:"array"});const s=document.getElementById("sheetSelect");s.innerHTML=workbook.SheetNames.map(x=>`<option value="${x}">${x}</option>`).join("");loadSheet(workbook.SheetNames[0])});
+document.getElementById("sheetSelect").addEventListener("change",e=>loadSheet(e.target.value));
+document.getElementById("analyzeBtn").addEventListener("click",analyze);
+
+function csv(rows){if(!rows.length)return "";const cols=Object.keys(rows[0]);const esc=v=>`"${String(v??"").replace(/"/g,'""')}"`;return[cols.join(","),...rows.map(r=>cols.map(c=>esc(r[c])).join(","))].join("\n")}
+function download(name,content){const b=new Blob([content],{type:"text/csv"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;a.click();URL.revokeObjectURL(u)}
+document.getElementById("downloadAreaCsv").addEventListener("click",()=>download("area_summary.csv",csv(latestArea)));
+document.getElementById("downloadFsaCsv").addEventListener("click",()=>download("postal_area_summary.csv",csv(latestFsa)));
+document.getElementById("downloadOppCsv").addEventListener("click",()=>download("opportunity_score_summary.csv",csv(latestOpp)));
+document.getElementById("downloadPocketCsv").addEventListener("click",()=>download("high_value_pocket_drilldown.csv",csv(latestPockets)));
+document.getElementById("downloadOutlierCsv").addEventListener("click",()=>download("outlier_concentration_summary.csv",csv(latestOutliers)));
+</script>
+</body>
+</html>
